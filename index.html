@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <script>
-// 아래 두 줄의 따옴표 안을 본인 Supabase 프로젝트 값으로 바꾸세요.
+// 교사 로그인에 사용하는 Supabase 공개 설정
 const projectUrl = "https://kctrqpkkwjvspagpjfwo.supabase.co";
 const publishableKey = "sb_publishable_VMV4vpHTp7Os_dmyzxE8TQ_DET7XvGO";
 </script>
@@ -11,19 +11,19 @@ const publishableKey = "sb_publishable_VMV4vpHTp7Os_dmyzxE8TQ_DET7XvGO";
 <title>온샘초 AI GAME GALLERY</title>
 <style>
 :root{font-family:system-ui,"Malgun Gothic",sans-serif;color:#24163d;background:#faf8ff;--purple:#6234bd;--line:#e3d9f5}
-*{box-sizing:border-box}body{margin:0}button,input{font:inherit}
+*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}
 .wrap{width:min(1080px,calc(100% - 32px));margin:auto}
 header{background:white;border-bottom:1px solid var(--line)}
 .bar,.actions,#filters,.heading{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .bar,.heading{justify-content:space-between}.bar{padding:12px 0}
-button,input{min-height:44px;padding:8px 14px;border:1px solid #b8a5d6;border-radius:12px;background:white;color:inherit}
+button,input,select{min-height:44px;padding:8px 14px;border:1px solid #b8a5d6;border-radius:12px;background:white;color:inherit}
 button{cursor:pointer;color:var(--purple)}button:disabled{cursor:wait}
 .primary,button[aria-pressed="true"]{background:var(--purple);color:white;border-color:var(--purple)}
 :focus-visible{outline:3px solid #8952df;outline-offset:3px}
 .hero{margin:30px 0;padding:clamp(24px,6vw,68px);border:1px solid var(--line);border-radius:28px;background:linear-gradient(135deg,white,#ede1ff)}
 h1{font-size:clamp(2.2rem,7vw,4.8rem);line-height:1.05;margin:8px 0}.school{color:var(--purple);font-weight:750}
 h2{margin:0}label{display:block;margin-top:16px;font-weight:650}
-input{display:block;width:min(100%,420px);margin:7px 0 16px}
+input,select{display:block;width:min(100%,420px);margin:7px 0 16px}
 #games{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
 #games li,#empty{padding:20px;border:1px solid var(--line);border-radius:16px;background:white;overflow-wrap:anywhere}
 dialog{width:min(420px,calc(100% - 32px));padding:24px;border:1px solid var(--line);border-radius:20px;color:inherit}
@@ -35,7 +35,7 @@ dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
   <div class="wrap bar">
     <strong>온샘초등학교 · 6학년</strong>
     <nav class="actions" aria-label="참여 메뉴">
-      <button type="button" class="primary" data-role="student">학생 참여 · 게임 등록</button>
+      <button type="button" class="primary" id="open-submission">학생 참여 · 게임 등록</button>
       <button type="button" data-role="teacher">관리자</button>
     </nav>
   </div>
@@ -73,6 +73,38 @@ dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
     <button type="submit">닫기</button>
   </form>
 </dialog>
+<dialog id="student-submission" aria-labelledby="submission-title">
+  <h2 id="submission-title">게임 등록</h2>
+  <form id="submission-form">
+    <label for="submission-class">학급</label>
+    <select id="submission-class" required>
+      <option value="">학급을 선택하세요</option>
+      <option value="1">6학년 1반</option>
+      <option value="2">6학년 2반</option>
+      <option value="3">6학년 3반</option>
+      <option value="4">6학년 4반</option>
+      <option value="5">6학년 5반</option>
+      <option value="6">6학년 6반</option>
+      <option value="7">6학년 7반</option>
+      <option value="8">6학년 8반</option>
+    </select>
+
+    <label for="submission-code">학급 제출 코드</label>
+    <input id="submission-code" type="password" required maxlength="128"
+           autocomplete="off" spellcheck="false">
+
+    <label for="submission-game-title">작품 제목</label>
+    <input id="submission-game-title" type="text" maxlength="100" required>
+
+    <label for="submission-file">HTML 파일 (최대 2MB)</label>
+    <input id="submission-file" type="file" accept=".html,text/html" required>
+
+    <button id="send-submission" class="primary" type="submit">작품 제출</button>
+    <p id="submission-feedback" role="status"></p>
+  </form>
+  <form method="dialog"><button type="submit">닫기</button></form>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 
@@ -212,94 +244,88 @@ logout.addEventListener("click", async () => {
 
 notice.addEventListener("close", () => { password.value = ""; });
 </script>
-<template id="submission-template">
-  <form id="submission-form" hidden>
-    <label for="game-title">작품 제목</label>
-    <input id="game-title" type="text" maxlength="100" required>
-
-    <label for="game-file">HTML 파일 (2MB 이하)</label>
-    <input id="game-file" type="file" accept=".html" required>
-
-    <button id="submit-game" type="submit" class="primary">작품 제출</button>
-    <p id="submission-status" role="status"></p>
-  </form>
-</template>
-
 <script>
 (() => {
-  const template = document.querySelector("#submission-template");
-  const dialog = document.querySelector("#notice");
-  const loginForm = document.querySelector("#login");
-
-  loginForm.after(template.content.cloneNode(true));
-
+  const endpoint = `${projectUrl}/functions/v1/rapid-endpoint`;
+  const maxBytes = 2 * 1024 * 1024;
+  const dialog = document.querySelector("#student-submission");
   const form = document.querySelector("#submission-form");
-  const titleInput = document.querySelector("#game-title");
-  const fileInput = document.querySelector("#game-file");
-  const button = document.querySelector("#submit-game");
-  const message = document.querySelector("#submission-status");
+  const classroom = document.querySelector("#submission-class");
+  const codeInput = document.querySelector("#submission-code");
+  const titleInput = document.querySelector("#submission-game-title");
+  const fileInput = document.querySelector("#submission-file");
+  const send = document.querySelector("#send-submission");
+  const feedback = document.querySelector("#submission-feedback");
 
-  function updateSubmissionForm() {
-    form.hidden = expectedRole !== "student" || membership?.role !== "student";
-    if (form.hidden) {
-      form.reset();
-      message.textContent = "";
-    }
-  }
+  document.querySelector("#open-submission").addEventListener("click", () => {
+    dialog.showModal();
+  });
 
-  const observer = new MutationObserver(updateSubmissionForm);
-  observer.observe(dialog, { attributes: true, attributeFilter: ["open"] });
-  observer.observe(loginForm, { attributes: true, attributeFilter: ["hidden"] });
+  dialog.addEventListener("close", () => {
+    codeInput.value = "";
+  });
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (membership?.role !== "student" || expectedRole !== "student") return;
+    if (send.disabled) return;
 
+    const code = codeInput.value.trim();
     const title = titleInput.value.trim();
     const file = fileInput.files[0];
 
-    if (!title) {
-      message.textContent = "작품 제목을 입력하세요.";
+    if (!/^[1-8]$/.test(classroom.value) || !title) {
+      feedback.textContent = "학급을 선택하고 작품 제목을 입력해 주세요.";
       return;
     }
 
-    if (!file || !/\.html$/i.test(file.name) || file.size === 0 ||
-        file.size > 2 * 1024 * 1024) {
-      message.textContent = "비어 있지 않은 2MB 이하의 .html 파일을 선택하세요.";
+    if (!/^[!-~]{1,128}$/.test(code)) {
+      feedback.textContent = "학급 코드는 공백 없이 영문, 숫자 또는 영문 키보드 기호로 입력해 주세요.";
       return;
     }
 
-    button.disabled = true;
-    message.textContent = "작품을 제출하고 있어요.";
+    if (!file || !/\.html$/i.test(file.name) || !file.size || file.size > maxBytes) {
+      feedback.textContent = "비어 있지 않은 2MB 이하의 .html 파일을 선택해 주세요.";
+      return;
+    }
+
+    send.disabled = true;
+    feedback.textContent = "작품을 제출하고 있어요.";
 
     try {
-      const { data, error: authError } = await client.auth.getUser();
-      if (authError || !data.user) {
-        message.textContent = "로그아웃한 뒤 다시 로그인해 주세요.";
-        return;
-      }
-
-      const path = `${data.user.id}/${crypto.randomUUID()}.html`;
-      const { error } = await client.storage.from("game-submissions").upload(path, file, {
-        contentType: "text/html",
-        metadata: { title },
-        upsert: false
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "text/html",
+          "X-Class-Number": classroom.value,
+          "X-Class-Code": code,
+          "X-Game-Title": encodeURIComponent(title),
+        },
+        body: file,
       });
 
-      if (error) {
-        message.textContent = "제출에 실패했어요. 파일 크기와 저장소 설정을 확인하세요.";
+      const result = await response.json().catch(() => null);
+      if (response.status === 201) {
+        form.reset();
+        feedback.textContent = "작품을 제출했어요. 검토 대기 중이에요.";
         return;
       }
 
-      form.reset();
-      message.textContent = "작품을 제출했어요. 검토 대기 중이에요.";
+      if (response.status === 401) {
+        feedback.textContent = "제출 서버의 JWT 설정을 확인해 주세요.";
+      } else if (response.status === 404) {
+        feedback.textContent = "제출 서버 주소를 확인해 주세요.";
+      } else {
+        feedback.textContent = typeof result?.message === "string"
+          ? result.message
+          : "제출을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.";
+      }
     } catch {
-      message.textContent = "서버에 연결하지 못했어요. 연결 상태를 확인해 주세요.";
+      feedback.textContent = "서버 응답을 받지 못했어요. 다시 보내기 전에 선생님께 제출 여부를 확인해 주세요.";
     } finally {
-      button.disabled = false;
+      send.disabled = false;
     }
   });
 })();
-</script>  
+</script>
 </body>
 </html>
