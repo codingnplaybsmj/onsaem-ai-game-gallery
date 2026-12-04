@@ -28,6 +28,10 @@ input,select{display:block;width:min(100%,420px);margin:7px 0 16px}
 #games li,#empty{padding:20px;border:1px solid var(--line);border-radius:16px;background:white;overflow-wrap:anywhere}
 dialog{width:min(420px,calc(100% - 32px));padding:24px;border:1px solid var(--line);border-radius:20px;color:inherit}
 dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
+#review-panel{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+#review-panel h3{margin:0}
+#review-list{max-height:240px;overflow:auto;margin:8px 0;padding-left:22px}
+#review-list li{padding:6px 0;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -72,6 +76,14 @@ dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
     <button id="logout" type="button" hidden>로그아웃</button>
     <button type="submit">닫기</button>
   </form>
+  <section id="review-panel" aria-labelledby="review-title" hidden>
+    <div class="heading">
+      <h3 id="review-title">검토 대기 작품</h3>
+      <button id="refresh-review" type="button">새로고침</button>
+    </div>
+    <p id="review-status" role="status"></p>
+    <ol id="review-list"></ol>
+  </section>
 </dialog>
 <dialog id="student-submission" aria-labelledby="submission-title">
   <h2 id="submission-title">게임 등록</h2>
@@ -166,7 +178,64 @@ let client;
 let membership;
 let expectedRole;
 
+const reviewPanel = document.querySelector("#review-panel");
+const reviewStatus = document.querySelector("#review-status");
+const reviewList = document.querySelector("#review-list");
+const refreshReview = document.querySelector("#refresh-review");
+const submittedDate = new Intl.DateTimeFormat("ko-KR", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "Asia/Seoul"
+});
+let reviewRequest = 0;
+
+async function loadReviewList() {
+  const request = ++reviewRequest;
+  reviewList.replaceChildren();
+  if (membership?.role !== "teacher" || !client) {
+    reviewPanel.hidden = true;
+    reviewStatus.textContent = "";
+    refreshReview.disabled = false;
+    return;
+  }
+
+  reviewPanel.hidden = false;
+  refreshReview.disabled = true;
+  reviewStatus.textContent = "검토 대기 작품을 불러오고 있어요.";
+
+  try {
+    const { data, error } = await client.rpc("gallery_pending_submissions");
+    if (request !== reviewRequest) return;
+    if (error) throw error;
+
+    for (const submission of data ?? []) {
+      const item = document.createElement("li");
+      const name = document.createElement("strong");
+      const details = document.createElement("div");
+      name.textContent = submission.title || "제목 없는 작품";
+      const date = new Date(submission.submitted_at);
+      const time = Number.isNaN(date.getTime()) ? "" : submittedDate.format(date);
+      details.textContent = `6학년 ${submission.class_number}반${time ? " · " + time : ""}`;
+      item.append(name, details);
+      reviewList.append(item);
+    }
+
+    reviewStatus.textContent = reviewList.childElementCount
+      ? `최근 검토 대기 작품 ${reviewList.childElementCount}개`
+      : "검토 대기 중인 작품이 없어요.";
+  } catch {
+    if (request === reviewRequest) {
+      reviewStatus.textContent = "검토 목록을 불러오지 못했어요. 새로고침을 눌러 다시 시도해 주세요.";
+    }
+  } finally {
+    if (request === reviewRequest) refreshReview.disabled = false;
+  }
+}
+
+refreshReview.addEventListener("click", loadReviewList);
+
 function renderLogin() {
+  void loadReviewList();
   login.hidden = Boolean(membership);
   logout.hidden = !membership;
   if (!membership) {
@@ -242,7 +311,13 @@ logout.addEventListener("click", async () => {
   }
 });
 
-notice.addEventListener("close", () => { password.value = ""; });
+notice.addEventListener("close", () => {
+  password.value = "";
+  reviewRequest += 1;
+  reviewPanel.hidden = true;
+  reviewList.replaceChildren();
+  reviewStatus.textContent = "";
+});
 </script>
 <script>
 (() => {
