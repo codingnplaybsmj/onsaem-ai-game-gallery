@@ -36,6 +36,12 @@ dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
 #review-list li{padding:6px 0;overflow-wrap:anywhere}
 .source-button{margin-top:8px}
 .source-preview{max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#faf8ff;border:1px solid var(--line);border-radius:8px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:24px}
+.gallery-qr{margin:0;text-align:center;color:#6234bd;font-size:.875rem;font-weight:700}
+.gallery-qr a{display:inline-block;border-radius:12px}
+.gallery-qr img{display:block;max-width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
+.gallery-qr figcaption{margin-top:6px}
+@media(max-width:660px){.hero{grid-template-columns:1fr}.gallery-qr{justify-self:start}}
 </style>
 </head>
 <body>
@@ -50,9 +56,18 @@ dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
 </header>
 <main class="wrap">
   <section class="hero" aria-labelledby="title">
-    <p class="school">온샘초등학교 6학년 게임 전시장</p>
-    <h1 id="title">AI GAME GALLERY</h1>
-    <p>친구들이 직접 만든 게임을 학급별로 만나보세요.</p>
+    <div>
+      <p class="school">온샘초등학교 6학년 게임 전시장</p>
+      <h1 id="title">AI GAME GALLERY</h1>
+      <p>친구들이 직접 만든 게임을 학급별로 만나보세요.</p>
+    </div>
+    <figure class="gallery-qr">
+      <a href="https://codingnplaybsmj.github.io/onsaem-ai-game-gallery/" aria-label="온샘초 AI 게임 전시장 열기">
+        <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZoAAAGaAQAAAAAefbjOAAADHUlEQVR4nO1bS66jQAy0AektQcoBchRyg5xpjjQ3CEfJASLBMhLII3+akJlNoscLmXTVgvCz0phW2S43LPQ0uuJ5GyIYBeCIABwRgCMCcEQAjgjAEf+TIzhQEXNjhxURDRVR53vphsMmw3sSMFrBEa0oetufWE46Sw71le0EH6i06ykLhcs/2BFV/A4NUfvbdkthmxY07ISovugeEROV48uHV8Boa0eI9BNT25fCvB+VHowjfuCfHgKMNncE69uXkwaM9swaP0qxILL6Pz0EGG0WNWrNEQYi6ZoLUXfUzd7yhqmyn6WShff0wY6gZcZIpVjA+HeTbrAM9PTmz1TA6NscIfOxEI1EXaOZZH31pFLuGQIuz4EjWkl1hBOFUUE9X7A9JQpwRD5Ro9QpMOo7H8lSSZMnYjPfYkDU+PwZIZI4wooLolqnhTKD79m5G3m8+TMVMFqh1iAtM46XyiSpkKlqKzMm4pCpGpcw4fIsOKK3A2OBoAfnDSUFSyESl4Aj8uh0HTxWaCNj+JJocjWlyK9mYur2Xn9sNbwnAaM1Msta+UC1B60rPJ88LVpg8wVwxKfPPYqXXEeR6QHDUsmbQmXVJzLLrDLL9uyxYmQi21jvc75r0Jyy7pNQ9ebPVMBoDY6QKC1nyoj+lgeRmTIQNXLRLHtTHKztOeo5SyviMKlWmBFZ9TWuLN2xV+1B198fbNkMEUc42fnhy4dXwGgzzVLhpJBKj7m4SBJmyBPQLPPpdNX3DS2LHy5OLScIZkQeM0KRcsfl2/dpEWImOCKvlbfkCyJ2SghTJZ0usGvPlS269VtQfWakWUo0N5wKeut8p6rD4UUIokZOmaXcrZSYF0T83e5CNzynb7rIOxznytfpM2unyxpfpmJvM7wnAaN1M8s+pZexSS1xrKHKTLOk1Pv0DzQ0YMwVhsGES0SNTI3aXiOJLY3gr0WbA18C52ck0Re/stcakWPaBHmD4T0EGK2ZRzhO92HiVoJCxc7vmy5K7YskXEbvEyp2vt90UfTF40xamL/J8AoYOeCIABwRgCMCcEQAjgjAEYHXOeIPzCvMpmzw/KQAAAAASUVORK5CYII=" alt="온샘초 AI 게임 전시장 접속 QR 코드"
+             width="164" height="164">
+      </a>
+      <figcaption>휴대폰 카메라로 스캔</figcaption>
+    </figure>
   </section>
   <section aria-labelledby="gallery-title">
     <div class="heading">
