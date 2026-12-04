@@ -30,6 +30,8 @@ dialog{width:min(420px,calc(100% - 32px));padding:24px;border:1px solid var(--li
 dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
 #review-panel{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
 #review-panel h3{margin:0}
+#public-game{width:min(900px,calc(100% - 32px))}
+#public-game-frame{width:100%;height:min(62vh,600px);border:1px solid var(--line);border-radius:12px;margin-top:12px}
 #review-list{max-height:240px;overflow:auto;margin:8px 0;padding-left:22px}
 #review-list li{padding:6px 0;overflow-wrap:anywhere}
 .source-button{margin-top:8px}
@@ -62,6 +64,10 @@ dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
     <div id="filters" role="group" aria-label="학급 선택"></div>
     <ul id="games" aria-label="공개 작품 목록"></ul>
     <p id="empty">아직 공개된 작품이 없어요.</p>
+    <nav class="actions" aria-label="작품 목록 페이지">
+      <button id="previous-page" type="button" disabled>이전</button>
+      <button id="next-page" type="button" disabled>다음</button>
+    </nav>
   </section>
 </main>
 <dialog id="notice" aria-labelledby="notice-title">
@@ -119,6 +125,12 @@ dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
   <form method="dialog"><button type="submit">닫기</button></form>
 </dialog>
 
+<dialog id="public-game" aria-labelledby="public-game-title">
+  <h2 id="public-game-title"></h2>
+  <iframe id="public-game-frame" title="게임 실행 화면" sandbox="allow-scripts"
+          referrerpolicy="no-referrer"></iframe>
+  <form method="dialog"><button>게임 닫기</button></form>
+</dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 
@@ -128,27 +140,82 @@ const filters = document.querySelector("#filters");
 const count = document.querySelector("#count");
 const gamesList = document.querySelector("#games");
 const empty = document.querySelector("#empty");
-const games = [];
+const pageSize = 24;
 let selectedClass = 0;
+let currentPage = 0;
+let gallerySequence = 0;
+let galleryClient;
+let searchTimer;
 
-function renderGallery() {
-  const keyword = search.value.trim().normalize("NFC").toLocaleLowerCase("ko-KR");
-  const matches = games.filter(({ title, classNumber }) =>
-    (selectedClass === 0 || selectedClass === classNumber) &&
-    title.normalize("NFC").toLocaleLowerCase("ko-KR").includes(keyword)
-  );
-  count.textContent = selectedClass || keyword
-    ? `검색 결과 ${matches.length}개 · 공개 작품 ${games.length}개`
-    : `공개 작품 ${games.length}개`;
-  gamesList.replaceChildren(...matches.map(({ title, classNumber }) => {
-    const item = document.createElement("li");
-    item.textContent = `${title} · 6학년 ${classNumber}반`;
-    return item;
-  }));
-  empty.hidden = matches.length > 0;
-  empty.textContent = games.length
-    ? "선택한 학급과 검색어에 맞는 작품이 없어요."
-    : "아직 공개된 작품이 없어요.";
+const previousPage = document.querySelector("#previous-page");
+const nextPage = document.querySelector("#next-page");
+const gameDialog = document.querySelector("#public-game");
+const gameFrame = document.querySelector("#public-game-frame");
+
+function playGame(game) {
+  document.querySelector("#public-game-title").textContent = game.title;
+  gameFrame.src = "https://onsaem-game-player.jjhyun2335.workers.dev/play/" + encodeURIComponent(game.id);
+  gameDialog.showModal();
+}
+
+gameDialog.addEventListener("close", () => { gameFrame.removeAttribute("src"); });
+
+async function renderGallery() {
+  const request = ++gallerySequence;
+  count.textContent = "작품 목록을 불러오고 있어요.";
+  previousPage.disabled = true;
+  nextPage.disabled = true;
+
+  try {
+    galleryClient ??= window.supabase.createClient(projectUrl, publishableKey, {
+      auth: { persistSession: false, detectSessionInUrl: false }
+    });
+
+    const keyword = search.value.trim().normalize("NFC").slice(0, 100);
+    let query = galleryClient.from("gallery_games")
+      .select("id,title,class_number", { count: "exact" })
+      .order("published_at", { ascending: false })
+      .order("id", { ascending: true });
+    if (selectedClass) query = query.eq("class_number", selectedClass);
+    if (keyword) {
+      const literal = keyword.replace(/[\\%_]/g, "\\$&");
+      query = query.ilike("title", "%" + literal + "%");
+    }
+    const offset = currentPage * pageSize;
+    const { data, error, count: total } = await query.range(offset, offset + pageSize - 1);
+    if (request !== gallerySequence) return;
+    if (error) throw error;
+
+    gamesList.replaceChildren();
+    for (const game of data ?? []) {
+      const item = document.createElement("li");
+      const heading = document.createElement("strong");
+      const details = document.createElement("p");
+      const play = document.createElement("button");
+      heading.textContent = game.title;
+      details.textContent = `6학년 ${game.class_number}반`;
+      play.type = "button";
+      play.textContent = "게임 플레이";
+      play.addEventListener("click", () => playGame(game));
+      item.append(heading, details, play);
+      gamesList.append(item);
+    }
+
+    const number = new Intl.NumberFormat("ko-KR");
+    count.textContent = `${selectedClass || keyword ? "검색 결과" : "공개 작품"} ${number.format(total ?? 0)}개`;
+    empty.hidden = gamesList.childElementCount > 0;
+    empty.textContent = selectedClass || keyword
+      ? "조건에 맞는 공개 작품이 없어요."
+      : "아직 공개된 작품이 없어요.";
+    previousPage.disabled = currentPage === 0;
+    nextPage.disabled = offset + pageSize >= (total ?? 0);
+  } catch {
+    if (request !== gallerySequence) return;
+    count.textContent = "공개 작품 목록을 불러오지 못했어요.";
+    gamesList.replaceChildren();
+    empty.hidden = false;
+    empty.textContent = "페이지를 새로고침해 다시 시도해 주세요.";
+  }
 }
 
 for (let classroom = 0; classroom <= 8; classroom += 1) {
@@ -158,15 +225,29 @@ for (let classroom = 0; classroom <= 8; classroom += 1) {
   button.setAttribute("aria-pressed", String(classroom === 0));
   button.addEventListener("click", () => {
     selectedClass = classroom;
+    currentPage = 0;
     for (const filter of filters.children) {
       filter.setAttribute("aria-pressed", String(filter === button));
     }
-    renderGallery();
+    void renderGallery();
   });
   filters.append(button);
 }
-search.addEventListener("input", renderGallery);
-renderGallery();
+search.addEventListener("input", () => {
+  gallerySequence += 1;
+  currentPage = 0;
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(renderGallery, 220);
+});
+previousPage.addEventListener("click", () => {
+  currentPage -= 1;
+  void renderGallery();
+});
+nextPage.addEventListener("click", () => {
+  currentPage += 1;
+  void renderGallery();
+});
+void renderGallery();
 
 const notice = document.querySelector("#notice");
 const title = document.querySelector("#notice-title");
@@ -433,7 +514,11 @@ notice.addEventListener("close", () => {
       const result = await response.json().catch(() => null);
       if (response.status === 201) {
         form.reset();
-        feedback.textContent = "작품을 제출했어요. 검토 대기 중이에요.";
+        feedback.textContent = typeof result?.message === "string"
+          ? result.message
+          : "작품을 제출했어요.";
+        currentPage = 0;
+        void renderGallery();
         return;
       }
 
