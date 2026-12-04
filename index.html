@@ -29,9 +29,21 @@ input,select{display:block;width:min(100%,420px);margin:7px 0 16px}
 dialog{width:min(420px,calc(100% - 32px));padding:24px;border:1px solid var(--line);border-radius:20px;color:inherit}
 dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
 #review-panel{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
-#review-panel h3{margin:0}
-#public-game{width:min(900px,calc(100% - 32px))}
-#public-game-frame{width:100%;height:min(62vh,600px);border:1px solid var(--line);border-radius:12px;margin-top:12px}
+#review-panel h3,#manage-games h3{margin:0}
+#manage-games{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+#manage-list{max-height:240px;overflow:auto;margin:8px 0;padding:0;list-style:none}
+#manage-list li{padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#manage-list button{margin-top:6px;color:#a1243e}
+#public-game{box-sizing:border-box;inline-size:min(1320px,calc(100% - 32px));max-inline-size:none;block-size:calc(100% - 32px);max-block-size:none;padding:14px;overflow:hidden}
+#public-game[open]{display:flex;flex-direction:column;gap:10px}
+.player-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.player-toolbar h2{min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(1rem,3vw,1.35rem)}
+.player-toolbar form{flex:none;margin:0}
+#public-game-frame{flex:1;min-block-size:0;inline-size:100%;border:1px solid var(--line);border-radius:12px;background:white}
+@media(max-width:660px), (max-height:480px){
+  #public-game{inline-size:100%;block-size:100%;block-size:100dvh;margin:0;border:0;border-radius:0;
+    padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+}
 #review-list{max-height:240px;overflow:auto;margin:8px 0;padding-left:22px}
 #review-list li{padding:6px 0;overflow-wrap:anywhere}
 .source-button{margin-top:8px}
@@ -99,6 +111,21 @@ dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
     <button id="logout" type="button" hidden>로그아웃</button>
     <button type="submit">닫기</button>
   </form>
+  <section id="manage-games" aria-labelledby="manage-title" hidden>
+    <h3 id="manage-title">작품 관리</h3>
+    <form id="manage-search">
+      <label for="manage-keyword">작품 제목 검색</label>
+      <input id="manage-keyword" type="search" maxlength="100">
+      <button type="submit">검색</button>
+    </form>
+    <p id="manage-result" role="status"></p>
+    <p id="manage-action" role="status"></p>
+    <ul id="manage-list"></ul>
+    <nav class="actions" aria-label="관리 작품 목록 페이지">
+      <button id="manage-previous" type="button">이전</button>
+      <button id="manage-next" type="button">다음</button>
+    </nav>
+  </section>
   <section id="review-panel" aria-labelledby="review-title" hidden>
     <div class="heading">
       <h3 id="review-title">검토 대기 작품</h3>
@@ -141,10 +168,12 @@ dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
 </dialog>
 
 <dialog id="public-game" aria-labelledby="public-game-title">
-  <h2 id="public-game-title"></h2>
+  <div class="player-toolbar">
+    <h2 id="public-game-title"></h2>
+    <form method="dialog"><button type="submit">게임 닫기</button></form>
+  </div>
   <iframe id="public-game-frame" title="게임 실행 화면" sandbox="allow-scripts"
           referrerpolicy="no-referrer"></iframe>
-  <form method="dialog"><button>게임 닫기</button></form>
 </dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -382,7 +411,120 @@ async function loadReviewList() {
 
 refreshReview.addEventListener("click", loadReviewList);
 
+const managePanel = document.querySelector("#manage-games");
+const manageSearch = document.querySelector("#manage-search");
+const manageKeyword = document.querySelector("#manage-keyword");
+const manageList = document.querySelector("#manage-list");
+const manageResult = document.querySelector("#manage-result");
+const manageAction = document.querySelector("#manage-action");
+const managePrevious = document.querySelector("#manage-previous");
+const manageNext = document.querySelector("#manage-next");
+const managedPageSize = 15;
+let managePage = 0;
+let manageRequest = 0;
+let deletionPending = false;
+
+async function loadManagedGames() {
+  const request = ++manageRequest;
+  manageList.replaceChildren();
+  managePrevious.disabled = true;
+  manageNext.disabled = true;
+  managePanel.hidden = membership?.role !== "teacher";
+  if (managePanel.hidden) return;
+
+  manageResult.textContent = "작품을 불러오고 있어요.";
+  try {
+    const { data, error } = await client.rpc("gallery_teacher_games", {
+      p_search: manageKeyword.value.trim(),
+      p_offset: managePage * managedPageSize,
+    });
+    if (request !== manageRequest) return;
+    if (error) throw error;
+    const games = data ?? [];
+    if (!games.length && managePage > 0) {
+      managePage -= 1;
+      void loadManagedGames();
+      return;
+    }
+    for (const game of games.slice(0, managedPageSize)) {
+      const item = document.createElement("li");
+      const title = document.createElement("strong");
+      const state = document.createElement("div");
+      const remove = document.createElement("button");
+      title.textContent = game.title;
+      state.textContent = `6학년 ${game.class_number}반 · ${game.published_at ? "공개 중" : "숨김"}`;
+      remove.type = "button";
+      remove.textContent = "영구 삭제";
+      remove.addEventListener("click", () => void deleteManagedGame(game, remove));
+      item.append(title, state, remove);
+      manageList.append(item);
+    }
+    manageResult.textContent = games.length
+      ? `${managePage + 1}페이지`
+      : "조건에 맞는 작품이 없어요.";
+    managePrevious.disabled = managePage === 0;
+    manageNext.disabled = games.length <= managedPageSize;
+  } catch {
+    if (request !== manageRequest) return;
+    manageResult.textContent = "작품을 불러오지 못했어요. 검색을 눌러 다시 시도해 주세요.";
+  }
+}
+
+async function deleteManagedGame(game, button) {
+  if (membership?.role !== "teacher" || deletionPending) return;
+  if (!window.confirm(`‘${game.title}’의 원본 HTML과 전시 기록을 영구 삭제할까요? 삭제 후에는 복구할 수 없어요.`)) return;
+
+  deletionPending = true;
+  button.disabled = true;
+  manageAction.textContent = "작품을 삭제하고 있어요.";
+  try {
+    const { data, error } = await client.auth.getSession();
+    if (error || !data.session || membership?.role !== "teacher") {
+      manageAction.textContent = "교사 계정으로 다시 로그인해 주세요.";
+      return;
+    }
+    const body = new URLSearchParams({
+      game_id: game.game_id,
+      access_token: data.session.access_token,
+    });
+    const response = await fetch(`${projectUrl}/functions/v1/rapid-endpoint?action=delete-game`, {
+      method: "POST",
+      credentials: "omit",
+      body,
+    });
+    const result = await response.json().catch(() => null);
+    manageAction.textContent = typeof result?.message === "string"
+      ? result.message
+      : "삭제 결과를 확인하지 못했어요.";
+    currentPage = 0;
+    void renderGallery();
+    void loadManagedGames();
+  } catch {
+    manageAction.textContent = "응답을 확인하지 못했어요. 검색을 눌러 작품 상태를 확인해 주세요.";
+  } finally {
+    deletionPending = false;
+    button.disabled = false;
+  }
+}
+
+manageSearch.addEventListener("submit", (event) => {
+  event.preventDefault();
+  managePage = 0;
+  manageAction.textContent = "";
+  void loadManagedGames();
+});
+managePrevious.addEventListener("click", () => {
+  if (!managePage) return;
+  managePage -= 1;
+  void loadManagedGames();
+});
+manageNext.addEventListener("click", () => {
+  managePage += 1;
+  void loadManagedGames();
+});
+
 function renderLogin() {
+  void loadManagedGames();
   void loadReviewList();
   login.hidden = Boolean(membership);
   logout.hidden = !membership;
@@ -461,6 +603,10 @@ logout.addEventListener("click", async () => {
 
 notice.addEventListener("close", () => {
   password.value = "";
+  manageRequest += 1;
+  managePanel.hidden = true;
+  manageList.replaceChildren();
+  manageAction.textContent = "";
   reviewRequest += 1;
   reviewPanel.hidden = true;
   reviewList.replaceChildren();
