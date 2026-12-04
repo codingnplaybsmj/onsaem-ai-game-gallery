@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>게임 만들기 지시문 | 온샘초 AI 게임 전시장</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; color: #261645; background: #faf7ff; font: 1rem/1.6 system-ui, sans-serif; }
+main { width: min(100% - 32px, 680px); margin: 28px auto; }
+.school { color: #6032b7; font-weight: 700; }
+h1 { margin: 6px 0; font-size: clamp(1.65rem, 6vw, 2.5rem); line-height: 1.25; }
+button { min-height: 48px; padding: 8px 18px; border: 0; border-radius: 10px; color: white; background: #6032b7; font: inherit; font-weight: 700; cursor: pointer; }
+:focus-visible { outline: 3px solid #8450db; outline-offset: 3px; }
+textarea { width: 100%; min-height: 21rem; margin-top: 6px; padding: 14px; border: 1px solid #bca9dc; border-radius: 12px; color: inherit; background: white; font: inherit; resize: vertical; }
+#feedback { min-height: 1.6em; margin: 6px 0; }
+a { color: #6032b7; }
+</style>
+</head>
+<body>
+<main>
+  <p class="school">온샘초등학교 6학년</p>
+  <h1>게임 만들기 지시문</h1>
+  <p>지시문을 복사해 수업에서 사용하는 AI에 붙여넣어요. 첫 줄의 [게임 이름]과 [게임 규칙]을 내 아이디어로 바꿔요.</p>
+  <button id="copy" type="button">지시문 복사</button>
+  <p id="feedback" role="status"></p>
+  <label for="prompt">AI에 넣을 지시문</label>
+  <textarea id="prompt" readonly spellcheck="false">[게임 이름]을 만들어 줘. [게임 규칙]을 넣어 줘.
+
+휴대폰 세로 화면 가로 360px에서도 게임판, 점수, 버튼이 가로로 잘리지 않게 해 줘.
+게임판은 비율을 유지하며 줄이고, 점수판은 좁을 때 위나 아래에 놓아 줘.
+휴대폰은 터치 버튼으로, 컴퓨터는 키보드로 조작하게 해 줘.
+외부 파일이나 라이브러리 없이 2MB 이하의 HTML 파일 한 개로 만들어 줘.</textarea>
+  <p><a href="./">게임 전시장 열기</a></p>
+</main>
+<script>
+const promptText = document.querySelector("#prompt");
+const feedback = document.querySelector("#feedback");
+
+document.querySelector("#copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(promptText.value);
+    feedback.textContent = "복사했어요. 이제 AI 입력 칸에 붙여넣으세요.";
+  } catch {
+    promptText.focus();
+    promptText.select();
+    feedback.textContent = "문장을 선택했어요. 휴대폰의 ‘복사’ 메뉴나 Ctrl+C를 사용하세요.";
+  }
+});
+</script>
+</body>
+</html>
