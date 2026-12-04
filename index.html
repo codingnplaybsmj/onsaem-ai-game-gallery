@@ -500,15 +500,16 @@ notice.addEventListener("close", () => {
     feedback.textContent = "작품을 제출하고 있어요.";
 
     try {
+      const submissionData = new FormData();
+      submissionData.set("class_number", classroom.value);
+      submissionData.set("class_code", code);
+      submissionData.set("title", title);
+      submissionData.set("file", file);
+
       const response = await fetch(endpoint, {
         method: "POST",
-        headers: {
-          "Content-Type": "text/html",
-          "X-Class-Number": classroom.value,
-          "X-Class-Code": code,
-          "X-Game-Title": encodeURIComponent(title),
-        },
-        body: file,
+        credentials: "omit",
+        body: submissionData,
       });
 
       const result = await response.json().catch(() => null);
