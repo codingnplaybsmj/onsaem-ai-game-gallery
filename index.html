@@ -1,213 +1,216 @@
 <!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>온샘초 AI GAME GALLERY</title>
-  <style>
-    :root {
-      color-scheme: light;
-      font-family: system-ui, "Malgun Gothic", sans-serif;
-      color: #24163d;
-      background: #faf8ff;
-      --purple: #6234bd;
-      --muted: #615671;
-      --line: #e3d9f5;
-    }
-
-    * { box-sizing: border-box; }
-    body { margin: 0; }
-    button, input { font: inherit; }
-    button { cursor: pointer; }
-    :focus-visible { outline: 3px solid #8952df; outline-offset: 3px; }
-
-    .wrap { width: min(1080px, calc(100% - 32px)); margin-inline: auto; }
-    .top { background: white; border-bottom: 1px solid var(--line); }
-    .top .wrap, .actions, .gallery-head, .filters {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-    }
-    .top .wrap, .gallery-head { justify-content: space-between; }
-    .top .wrap { padding-block: 12px; }
-
-    button {
-      min-height: 44px;
-      padding: 8px 14px;
-      color: var(--purple);
-      background: white;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-    }
-    .primary, .filters button[aria-pressed="true"] {
-      color: white;
-      background: var(--purple);
-      border-color: var(--purple);
-    }
-
-    .hero {
-      margin-block: 30px;
-      padding: clamp(24px, 6vw, 68px);
-      border: 1px solid var(--line);
-      border-radius: 28px;
-      background: linear-gradient(135deg, #fff, #ede1ff);
-    }
-    .school { margin: 0; color: var(--purple); font-weight: 750; }
-    h1 { margin: 8px 0; font-size: clamp(2.2rem, 7vw, 4.8rem); line-height: 1.05; }
-    .hero p:last-child, .empty { color: var(--muted); line-height: 1.65; }
-    .gallery { padding-bottom: 48px; }
-    h2 { margin: 0; }
-    .count { margin: 0; color: var(--muted); }
-
-    .search { display: block; margin-top: 18px; font-weight: 650; }
-    input {
-      width: min(100%, 420px);
-      display: block;
-      margin-block: 7px 16px;
-      min-height: 46px;
-      padding: 10px 12px;
-      border: 1px solid #b8a5d6;
-      border-radius: 12px;
-      background: white;
-      color: inherit;
-    }
-
-    .results {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-      gap: 12px;
-      padding: 0;
-      list-style: none;
-    }
-    .results li, .empty {
-      padding: 20px;
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      background: white;
-      overflow-wrap: anywhere;
-    }
-    .results li p { margin: 6px 0 0; color: var(--muted); }
-    dialog {
-      width: min(420px, calc(100% - 32px));
-      padding: 24px;
-      border: 1px solid var(--line);
-      border-radius: 20px;
-      color: inherit;
-    }
-    dialog::backdrop { background: #23123e88; }
-  </style>
+<script>
+// 아래 두 줄의 따옴표 안을 본인 Supabase 프로젝트 값으로 바꾸세요.
+const projectUrl = "https://kctrqpkkwjvspagpjfwo.supabase.co";
+const publishableKey = "sb_publishable_VMV4vpHTp7Os_dmyzxE8TQ_DET7XvGO";
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>온샘초 AI GAME GALLERY</title>
+<style>
+:root{font-family:system-ui,"Malgun Gothic",sans-serif;color:#24163d;background:#faf8ff;--purple:#6234bd;--line:#e3d9f5}
+*{box-sizing:border-box}body{margin:0}button,input{font:inherit}
+.wrap{width:min(1080px,calc(100% - 32px));margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+.bar,.actions,#filters,.heading{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.bar,.heading{justify-content:space-between}.bar{padding:12px 0}
+button,input{min-height:44px;padding:8px 14px;border:1px solid #b8a5d6;border-radius:12px;background:white;color:inherit}
+button{cursor:pointer;color:var(--purple)}button:disabled{cursor:wait}
+.primary,button[aria-pressed="true"]{background:var(--purple);color:white;border-color:var(--purple)}
+:focus-visible{outline:3px solid #8952df;outline-offset:3px}
+.hero{margin:30px 0;padding:clamp(24px,6vw,68px);border:1px solid var(--line);border-radius:28px;background:linear-gradient(135deg,white,#ede1ff)}
+h1{font-size:clamp(2.2rem,7vw,4.8rem);line-height:1.05;margin:8px 0}.school{color:var(--purple);font-weight:750}
+h2{margin:0}label{display:block;margin-top:16px;font-weight:650}
+input{display:block;width:min(100%,420px);margin:7px 0 16px}
+#games{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+#games li,#empty{padding:20px;border:1px solid var(--line);border-radius:16px;background:white;overflow-wrap:anywhere}
+dialog{width:min(420px,calc(100% - 32px));padding:24px;border:1px solid var(--line);border-radius:20px;color:inherit}
+dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
+</style>
 </head>
 <body>
-  <header class="top">
-    <div class="wrap">
-      <strong>온샘초등학교 · 6학년</strong>
-      <nav class="actions" aria-label="참여 메뉴">
-        <button type="button" class="primary" data-menu="학생 참여 · 게임 등록">
-          학생 참여 · 게임 등록
-        </button>
-        <button type="button" data-menu="관리자">관리자</button>
-      </nav>
+<header>
+  <div class="wrap bar">
+    <strong>온샘초등학교 · 6학년</strong>
+    <nav class="actions" aria-label="참여 메뉴">
+      <button type="button" class="primary" data-role="student">학생 참여 · 게임 등록</button>
+      <button type="button" data-role="teacher">관리자</button>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <section class="hero" aria-labelledby="title">
+    <p class="school">온샘초등학교 6학년 게임 전시장</p>
+    <h1 id="title">AI GAME GALLERY</h1>
+    <p>친구들이 직접 만든 게임을 학급별로 만나보세요.</p>
+  </section>
+  <section aria-labelledby="gallery-title">
+    <div class="heading">
+      <h2 id="gallery-title">게임 둘러보기</h2>
+      <p id="count" role="status">공개 작품 0개</p>
     </div>
-  </header>
+    <label for="search">게임 제목 검색</label>
+    <input id="search" type="search" placeholder="게임 제목을 입력하세요">
+    <div id="filters" role="group" aria-label="학급 선택"></div>
+    <ul id="games" aria-label="공개 작품 목록"></ul>
+    <p id="empty">아직 공개된 작품이 없어요.</p>
+  </section>
+</main>
+<dialog id="notice" aria-labelledby="notice-title">
+  <h2 id="notice-title">전시장 로그인</h2>
+  <p id="status" role="status"></p>
+  <form id="login">
+    <label for="email">이메일</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="password">비밀번호</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button id="submit-login" type="submit" class="primary">로그인</button>
+  </form>
+  <form method="dialog" class="actions">
+    <button id="logout" type="button" hidden>로그아웃</button>
+    <button type="submit">닫기</button>
+  </form>
+</dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
 
-  <main class="wrap">
-    <section class="hero" aria-labelledby="page-title">
-      <p class="school">온샘초등학교 6학년 게임 전시장</p>
-      <h1 id="page-title">AI GAME GALLERY</h1>
-      <p>친구들이 직접 만든 게임을 학급별로 만나보세요.</p>
-    </section>
 
-    <section class="gallery" aria-labelledby="gallery-title">
-      <div class="gallery-head">
-        <h2 id="gallery-title">게임 둘러보기</h2>
-        <p class="count" id="count" role="status">공개 작품 0개</p>
-      </div>
+const search = document.querySelector("#search");
+const filters = document.querySelector("#filters");
+const count = document.querySelector("#count");
+const gamesList = document.querySelector("#games");
+const empty = document.querySelector("#empty");
+const games = [];
+let selectedClass = 0;
 
-      <label class="search" for="search">게임 제목 검색</label>
-      <input id="search" type="search" placeholder="게임 제목을 입력하세요">
+function renderGallery() {
+  const keyword = search.value.trim().normalize("NFC").toLocaleLowerCase("ko-KR");
+  const matches = games.filter(({ title, classNumber }) =>
+    (selectedClass === 0 || selectedClass === classNumber) &&
+    title.normalize("NFC").toLocaleLowerCase("ko-KR").includes(keyword)
+  );
+  count.textContent = selectedClass || keyword
+    ? `검색 결과 ${matches.length}개 · 공개 작품 ${games.length}개`
+    : `공개 작품 ${games.length}개`;
+  gamesList.replaceChildren(...matches.map(({ title, classNumber }) => {
+    const item = document.createElement("li");
+    item.textContent = `${title} · 6학년 ${classNumber}반`;
+    return item;
+  }));
+  empty.hidden = matches.length > 0;
+  empty.textContent = games.length
+    ? "선택한 학급과 검색어에 맞는 작품이 없어요."
+    : "아직 공개된 작품이 없어요.";
+}
 
-      <div class="filters" id="filters" role="group" aria-label="학급 선택"></div>
-      <ul class="results" id="results" aria-label="공개 작품 목록" hidden></ul>
-      <p class="empty" id="empty">아직 공개된 작품이 없어요.</p>
-    </section>
-  </main>
-
-  <dialog id="notice" aria-labelledby="notice-title">
-    <h2 id="notice-title"></h2>
-    <p id="notice-text"></p>
-    <form method="dialog"><button autofocus>닫기</button></form>
-  </dialog>
-
-  <script>
-    // 백엔드 연결 후에는 공개 승인된 작품의 제목과 학급을 불러옵니다.
-    const games = [];
-    const search = document.querySelector("#search");
-    const filters = document.querySelector("#filters");
-    const count = document.querySelector("#count");
-    const results = document.querySelector("#results");
-    const empty = document.querySelector("#empty");
-    const notice = document.querySelector("#notice");
-    const number = new Intl.NumberFormat("ko-KR");
-    let selectedClass = 0;
-
-    function renderGallery() {
-      const keyword = search.value.trim().normalize("NFC").toLocaleLowerCase("ko-KR");
-      const matches = games.filter(({ title, classNumber }) =>
-        (selectedClass === 0 || classNumber === selectedClass) &&
-        title.normalize("NFC").toLocaleLowerCase("ko-KR").includes(keyword)
-      );
-
-      count.textContent = selectedClass || keyword
-        ? `검색 결과 ${number.format(matches.length)}개 · 공개 작품 ${number.format(games.length)}개`
-        : `공개 작품 ${number.format(games.length)}개`;
-
-      results.replaceChildren(...matches.map(({ title, classNumber }) => {
-        const item = document.createElement("li");
-        const name = document.createElement("strong");
-        const classroom = document.createElement("p");
-        name.textContent = title;
-        classroom.textContent = `6학년 ${classNumber}반`;
-        item.append(name, classroom);
-        return item;
-      }));
-
-      results.hidden = matches.length === 0;
-      empty.hidden = matches.length > 0;
-      empty.textContent = games.length
-        ? "선택한 학급과 검색어에 맞는 작품이 없어요."
-        : "아직 공개된 작품이 없어요.";
+for (let classroom = 0; classroom <= 8; classroom += 1) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = classroom ? `${classroom}반` : "전체";
+  button.setAttribute("aria-pressed", String(classroom === 0));
+  button.addEventListener("click", () => {
+    selectedClass = classroom;
+    for (const filter of filters.children) {
+      filter.setAttribute("aria-pressed", String(filter === button));
     }
-
-    for (let classNumber = 0; classNumber <= 8; classNumber += 1) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = classNumber === 0 ? "전체" : `${classNumber}반`;
-      button.setAttribute("aria-pressed", String(classNumber === 0));
-      button.addEventListener("click", () => {
-        selectedClass = classNumber;
-        for (const filter of filters.children) {
-          filter.setAttribute("aria-pressed", String(filter === button));
-        }
-        renderGallery();
-      });
-      filters.append(button);
-    }
-
-    search.addEventListener("input", renderGallery);
-
-    for (const button of document.querySelectorAll("[data-menu]")) {
-      button.addEventListener("click", () => {
-        const menu = button.dataset.menu;
-        document.querySelector("#notice-title").textContent = menu;
-        document.querySelector("#notice-text").textContent = menu === "관리자"
-          ? "관리자 로그인과 작품 검토 기능을 연결하고 있어요."
-          : "학생 로그인, 작품 등록, 하트 응원 기능을 연결하고 있어요.";
-        notice.showModal();
-      });
-    }
-
     renderGallery();
-  </script>
+  });
+  filters.append(button);
+}
+search.addEventListener("input", renderGallery);
+renderGallery();
+
+const notice = document.querySelector("#notice");
+const title = document.querySelector("#notice-title");
+const status = document.querySelector("#status");
+const login = document.querySelector("#login");
+const email = document.querySelector("#email");
+const password = document.querySelector("#password");
+const submit = document.querySelector("#submit-login");
+const logout = document.querySelector("#logout");
+let client;
+let membership;
+let expectedRole;
+
+function renderLogin() {
+  login.hidden = Boolean(membership);
+  logout.hidden = !membership;
+  if (!membership) {
+    status.textContent = "발급받은 계정으로 로그인하세요.";
+    return;
+  }
+  const label = membership.role === "teacher"
+    ? "교사" : `6학년 ${membership.class_number}반 학생`;
+  status.textContent = membership.role === expectedRole
+    ? `${label} 계정으로 로그인했어요.`
+    : `현재 ${label} 계정으로 로그인 중이에요. 계정을 바꾸려면 로그아웃하세요.`;
+}
+
+for (const button of document.querySelectorAll("[data-role]")) {
+  button.addEventListener("click", () => {
+    expectedRole = button.dataset.role;
+    title.textContent = button.textContent.trim();
+    renderLogin();
+    notice.showModal();
+  });
+}
+
+login.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  submit.disabled = true;
+  status.textContent = "로그인 확인 중이에요.";
+  try {
+    if (!projectUrl.startsWith("https://") || !publishableKey.startsWith("sb_publishable_")) {
+      status.textContent = "Supabase 프로젝트 주소와 공개 키를 먼저 설정해 주세요.";
+      return;
+    }
+    client ??= window.supabase.createClient(projectUrl, publishableKey, {
+      auth: { persistSession: false, detectSessionInUrl: false }
+    });
+    const { error: loginError } = await client.auth.signInWithPassword({
+      email: email.value.trim(), password: password.value
+    });
+    if (loginError) {
+      status.textContent = "로그인에 실패했어요. 이메일과 비밀번호를 확인하세요.";
+      return;
+    }
+    const { data, error } = await client.rpc("gallery_my_membership");
+    if (error || !data?.length) {
+      await client.auth.signOut({ scope: "local" });
+      client = undefined;
+      status.textContent = "계정 역할을 확인할 수 없어요. Supabase에서 역할 연결을 확인하세요.";
+      return;
+    }
+    membership = data[0];
+    renderLogin();
+  } catch {
+    if (client) await client.auth.signOut({ scope: "local" }).catch(() => {});
+    client = undefined;
+    status.textContent = "연결에 실패했어요. Project URL과 Publishable key를 확인하세요.";
+  } finally {
+    password.value = "";
+    submit.disabled = false;
+  }
+});
+
+logout.addEventListener("click", async () => {
+  logout.disabled = true;
+  try {
+    const { error } = await client.auth.signOut({ scope: "local" });
+    if (error) throw error;
+    membership = undefined;
+    login.reset();
+    renderLogin();
+  } catch {
+    status.textContent = "로그아웃에 실패했어요. 다시 눌러 주세요.";
+  } finally {
+    logout.disabled = false;
+  }
+});
+
+notice.addEventListener("close", () => { password.value = ""; });
+</script>
 </body>
 </html>
