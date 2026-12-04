@@ -32,6 +32,8 @@ dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
 #review-panel h3{margin:0}
 #review-list{max-height:240px;overflow:auto;margin:8px 0;padding-left:22px}
 #review-list li{padding:6px 0;overflow-wrap:anywhere}
+.source-button{margin-top:8px}
+.source-preview{max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#faf8ff;border:1px solid var(--line);border-radius:8px}
 </style>
 </head>
 <body>
@@ -216,7 +218,57 @@ async function loadReviewList() {
       const date = new Date(submission.submitted_at);
       const time = Number.isNaN(date.getTime()) ? "" : submittedDate.format(date);
       details.textContent = `6학년 ${submission.class_number}반${time ? " · " + time : ""}`;
-      item.append(name, details);
+      const source = document.createElement("button");
+      source.type = "button";
+      source.className = "source-button";
+      source.textContent = "HTML 원문 보기";
+      const sourceStatus = document.createElement("div");
+      sourceStatus.setAttribute("role", "status");
+      const preview = document.createElement("pre");
+      preview.className = "source-preview";
+      preview.hidden = true;
+      source.addEventListener("click", async () => {
+        if (!preview.hidden) {
+          preview.hidden = true;
+          preview.textContent = "";
+          sourceStatus.textContent = "";
+          source.textContent = "HTML 원문 보기";
+          return;
+        }
+
+        if (membership?.role !== "teacher" || !client) return;
+        source.disabled = true;
+        sourceStatus.textContent = "원문을 불러오고 있어요.";
+        try {
+          const filePath = await client.rpc("gallery_pending_source_path", {
+            p_submission_id: submission.submission_id
+          });
+          if (request !== reviewRequest) return;
+          if (filePath.error || !filePath.data) throw new Error("Source path unavailable");
+
+          const file = await client.storage.from("game-submissions")
+            .download(filePath.data, {}, { cache: "no-store" });
+          if (file.error || !file.data) throw new Error("Source file unavailable");
+
+          const sourceText = await file.data.text();
+          if (request !== reviewRequest) return;
+          const previewLimit = 64000;
+          preview.textContent = sourceText.slice(0, previewLimit);
+          preview.hidden = false;
+          source.textContent = "원문 접기";
+          sourceStatus.textContent = sourceText.length > previewLimit
+            ? "앞부분 64,000자를 표시하고 있어요."
+            : "HTML 원문을 표시하고 있어요.";
+        } catch {
+          if (request === reviewRequest) {
+            sourceStatus.textContent = "원문을 불러오지 못했어요. 다시 시도해 주세요.";
+          }
+        } finally {
+          source.disabled = false;
+        }
+      });
+
+      item.append(name, details, source, sourceStatus, preview);
       reviewList.append(item);
     }
 
