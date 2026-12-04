@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>온샘초 AI GAME GALLERY</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, "Malgun Gothic", sans-serif;
+      color: #24163d;
+      background: #faf8ff;
+      --purple: #6234bd;
+      --muted: #615671;
+      --line: #e3d9f5;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 3px solid #8952df; outline-offset: 3px; }
+
+    .wrap { width: min(1080px, calc(100% - 32px)); margin-inline: auto; }
+    .top { background: white; border-bottom: 1px solid var(--line); }
+    .top .wrap, .actions, .gallery-head, .filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .top .wrap, .gallery-head { justify-content: space-between; }
+    .top .wrap { padding-block: 12px; }
+
+    button {
+      min-height: 44px;
+      padding: 8px 14px;
+      color: var(--purple);
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    .primary, .filters button[aria-pressed="true"] {
+      color: white;
+      background: var(--purple);
+      border-color: var(--purple);
+    }
+
+    .hero {
+      margin-block: 30px;
+      padding: clamp(24px, 6vw, 68px);
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      background: linear-gradient(135deg, #fff, #ede1ff);
+    }
+    .school { margin: 0; color: var(--purple); font-weight: 750; }
+    h1 { margin: 8px 0; font-size: clamp(2.2rem, 7vw, 4.8rem); line-height: 1.05; }
+    .hero p:last-child, .empty { color: var(--muted); line-height: 1.65; }
+    .gallery { padding-bottom: 48px; }
+    h2 { margin: 0; }
+    .count { margin: 0; color: var(--muted); }
+
+    .search { display: block; margin-top: 18px; font-weight: 650; }
+    input {
+      width: min(100%, 420px);
+      display: block;
+      margin-block: 7px 16px;
+      min-height: 46px;
+      padding: 10px 12px;
+      border: 1px solid #b8a5d6;
+      border-radius: 12px;
+      background: white;
+      color: inherit;
+    }
+
+    .results {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+      gap: 12px;
+      padding: 0;
+      list-style: none;
+    }
+    .results li, .empty {
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: white;
+      overflow-wrap: anywhere;
+    }
+    .results li p { margin: 6px 0 0; color: var(--muted); }
+    dialog {
+      width: min(420px, calc(100% - 32px));
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      color: inherit;
+    }
+    dialog::backdrop { background: #23123e88; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <strong>온샘초등학교 · 6학년</strong>
+      <nav class="actions" aria-label="참여 메뉴">
+        <button type="button" class="primary" data-menu="학생 참여 · 게임 등록">
+          학생 참여 · 게임 등록
+        </button>
+        <button type="button" data-menu="관리자">관리자</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero" aria-labelledby="page-title">
+      <p class="school">온샘초등학교 6학년 게임 전시장</p>
+      <h1 id="page-title">AI GAME GALLERY</h1>
+      <p>친구들이 직접 만든 게임을 학급별로 만나보세요.</p>
+    </section>
+
+    <section class="gallery" aria-labelledby="gallery-title">
+      <div class="gallery-head">
+        <h2 id="gallery-title">게임 둘러보기</h2>
+        <p class="count" id="count" role="status">공개 작품 0개</p>
+      </div>
+
+      <label class="search" for="search">게임 제목 검색</label>
+      <input id="search" type="search" placeholder="게임 제목을 입력하세요">
+
+      <div class="filters" id="filters" role="group" aria-label="학급 선택"></div>
+      <ul class="results" id="results" aria-label="공개 작품 목록" hidden></ul>
+      <p class="empty" id="empty">아직 공개된 작품이 없어요.</p>
+    </section>
+  </main>
+
+  <dialog id="notice" aria-labelledby="notice-title">
+    <h2 id="notice-title"></h2>
+    <p id="notice-text"></p>
+    <form method="dialog"><button autofocus>닫기</button></form>
+  </dialog>
+
+  <script>
+    // 백엔드 연결 후에는 공개 승인된 작품의 제목과 학급을 불러옵니다.
+    const games = [];
+    const search = document.querySelector("#search");
+    const filters = document.querySelector("#filters");
+    const count = document.querySelector("#count");
+    const results = document.querySelector("#results");
+    const empty = document.querySelector("#empty");
+    const notice = document.querySelector("#notice");
+    const number = new Intl.NumberFormat("ko-KR");
+    let selectedClass = 0;
+
+    function renderGallery() {
+      const keyword = search.value.trim().normalize("NFC").toLocaleLowerCase("ko-KR");
+      const matches = games.filter(({ title, classNumber }) =>
+        (selectedClass === 0 || classNumber === selectedClass) &&
+        title.normalize("NFC").toLocaleLowerCase("ko-KR").includes(keyword)
+      );
+
+      count.textContent = selectedClass || keyword
+        ? `검색 결과 ${number.format(matches.length)}개 · 공개 작품 ${number.format(games.length)}개`
+        : `공개 작품 ${number.format(games.length)}개`;
+
+      results.replaceChildren(...matches.map(({ title, classNumber }) => {
+        const item = document.createElement("li");
+        const name = document.createElement("strong");
+        const classroom = document.createElement("p");
+        name.textContent = title;
+        classroom.textContent = `6학년 ${classNumber}반`;
+        item.append(name, classroom);
+        return item;
+      }));
+
+      results.hidden = matches.length === 0;
+      empty.hidden = matches.length > 0;
+      empty.textContent = games.length
+        ? "선택한 학급과 검색어에 맞는 작품이 없어요."
+        : "아직 공개된 작품이 없어요.";
+    }
+
+    for (let classNumber = 0; classNumber <= 8; classNumber += 1) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = classNumber === 0 ? "전체" : `${classNumber}반`;
+      button.setAttribute("aria-pressed", String(classNumber === 0));
+      button.addEventListener("click", () => {
+        selectedClass = classNumber;
+        for (const filter of filters.children) {
+          filter.setAttribute("aria-pressed", String(filter === button));
+        }
+        renderGallery();
+      });
+      filters.append(button);
+    }
+
+    search.addEventListener("input", renderGallery);
+
+    for (const button of document.querySelectorAll("[data-menu]")) {
+      button.addEventListener("click", () => {
+        const menu = button.dataset.menu;
+        document.querySelector("#notice-title").textContent = menu;
+        document.querySelector("#notice-text").textContent = menu === "관리자"
+          ? "관리자 로그인과 작품 검토 기능을 연결하고 있어요."
+          : "학생 로그인, 작품 등록, 하트 응원 기능을 연결하고 있어요.";
+        notice.showModal();
+      });
+    }
+
+    renderGallery();
+  </script>
+</body>
+</html>
