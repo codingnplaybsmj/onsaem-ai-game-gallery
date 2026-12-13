@@ -167,6 +167,9 @@ dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
 
     <label for="submission-file">HTML 파일 (최대 2MB)</label>
     <input id="submission-file" type="file" accept=".html,text/html" required>
+    <div class="actions">
+      <button id="preview-submission" type="button" hidden>제출 전 미리 플레이</button>
+    </div>
 
     <button id="send-submission" class="primary" type="submit">작품 제출</button>
     <p id="submission-feedback" role="status"></p>
@@ -205,11 +208,15 @@ const gameFrame = document.querySelector("#public-game-frame");
 
 function playGame(game) {
   document.querySelector("#public-game-title").textContent = game.title;
+  gameFrame.removeAttribute("srcdoc");
   gameFrame.src = "https://onsaem-game-player.jjhyun2335.workers.dev/play/" + encodeURIComponent(game.id);
   gameDialog.showModal();
 }
 
-gameDialog.addEventListener("close", () => { gameFrame.removeAttribute("src"); });
+gameDialog.addEventListener("close", () => {
+  gameFrame.removeAttribute("src");
+  gameFrame.removeAttribute("srcdoc");
+});
 
 async function renderGallery() {
   const request = ++gallerySequence;
@@ -655,6 +662,7 @@ notice.addEventListener("close", () => {
   const titleInput = document.querySelector("#submission-game-title");
   const descriptionInput = document.querySelector("#submission-description");
   const fileInput = document.querySelector("#submission-file");
+  const previewButton = document.querySelector("#preview-submission");
   const send = document.querySelector("#send-submission");
   const feedback = document.querySelector("#submission-feedback");
 
@@ -664,6 +672,52 @@ notice.addEventListener("close", () => {
 
   dialog.addEventListener("close", () => {
     codeInput.value = "";
+  });
+
+  const previewPolicy = [
+    "default-src 'none'",
+    "script-src 'unsafe-inline'",
+    "style-src 'unsafe-inline'",
+    "img-src data:",
+    "media-src data:",
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join("; ");
+
+  fileInput.addEventListener("change", () => {
+    previewButton.hidden = !fileInput.files.length;
+  });
+  form.addEventListener("reset", () => {
+    previewButton.hidden = true;
+  });
+
+  previewButton.addEventListener("click", async () => {
+    const file = fileInput.files[0];
+    if (!file || !/\.html$/i.test(file.name) || !file.size || file.size > maxBytes) {
+      feedback.textContent = "미리 보려면 비어 있지 않은 2MB 이하의 .html 파일을 선택해 주세요.";
+      return;
+    }
+
+    previewButton.disabled = true;
+    try {
+      const original = await file.text();
+      if (!dialog.open || fileInput.files[0] !== file) return;
+      if (!original.trim()) {
+        feedback.textContent = "파일에 게임 코드가 없어요.";
+        return;
+      }
+
+      const source = original.replace(/^\s*<!doctype\s+html\s*>/i, "");
+      const policy = '<meta http-equiv="Content-Security-Policy" content="' + previewPolicy + '">';
+      gameFrame.removeAttribute("src");
+      gameFrame.srcdoc = '<!doctype html><meta charset="utf-8">' + policy + source;
+      document.querySelector("#public-game-title").textContent = "제출 전 미리보기";
+      gameDialog.showModal();
+    } catch {
+      feedback.textContent = "파일을 열지 못했어요. HTML 파일을 다시 선택해 주세요.";
+    } finally {
+      previewButton.disabled = false;
+    }
   });
 
   form.addEventListener("submit", async (event) => {
