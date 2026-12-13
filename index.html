@@ -25,6 +25,8 @@ h1{font-size:clamp(2.2rem,7vw,4.8rem);line-height:1.05;margin:8px 0}.school{colo
 h2{margin:0}label{display:block;margin-top:16px;font-weight:650}
 input,select{display:block;width:min(100%,420px);margin:7px 0 16px}
 #games{padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+#games .game-description{margin:6px 0;line-height:1.5;white-space:pre-line;color:#574c6a}
+#submission-description{display:block;width:100%;min-height:68px;margin:6px 0 14px;padding:8px 10px;font:inherit;border:1px solid #bca9dc;border-radius:8px;resize:vertical}
 #games li,#empty{padding:20px;border:1px solid var(--line);border-radius:16px;background:white;overflow-wrap:anywhere}
 dialog{width:min(420px,calc(100% - 32px));padding:24px;border:1px solid var(--line);border-radius:20px;color:inherit}
 dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
@@ -159,6 +161,10 @@ dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
     <label for="submission-game-title">작품 제목</label>
     <input id="submission-game-title" type="text" maxlength="100" required>
 
+    <label for="submission-description">게임 설명 (선택, 120자 이내)</label>
+    <textarea id="submission-description" maxlength="120" rows="2"
+              placeholder="예: 방향키나 터치 버튼으로 움직여 별 10개를 모아요."></textarea>
+
     <label for="submission-file">HTML 파일 (최대 2MB)</label>
     <input id="submission-file" type="file" accept=".html,text/html" required>
 
@@ -218,7 +224,7 @@ async function renderGallery() {
 
     const keyword = search.value.trim().normalize("NFC").slice(0, 100);
     let query = galleryClient.from("gallery_games")
-      .select("id,title,class_number", { count: "exact" })
+      .select("id,title,class_number,description", { count: "exact" })
       .order("published_at", { ascending: false })
       .order("id", { ascending: true });
     if (selectedClass) query = query.eq("class_number", selectedClass);
@@ -242,7 +248,14 @@ async function renderGallery() {
       play.type = "button";
       play.textContent = "게임 플레이";
       play.addEventListener("click", () => playGame(game));
-      item.append(heading, details, play);
+      item.append(heading);
+      if (game.description) {
+        const description = document.createElement("p");
+        description.className = "game-description";
+        description.textContent = game.description;
+        item.append(description);
+      }
+      item.append(details, play);
       gamesList.append(item);
     }
 
@@ -640,6 +653,7 @@ notice.addEventListener("close", () => {
   const classroom = document.querySelector("#submission-class");
   const codeInput = document.querySelector("#submission-code");
   const titleInput = document.querySelector("#submission-game-title");
+  const descriptionInput = document.querySelector("#submission-description");
   const fileInput = document.querySelector("#submission-file");
   const send = document.querySelector("#send-submission");
   const feedback = document.querySelector("#submission-feedback");
@@ -683,6 +697,7 @@ notice.addEventListener("close", () => {
       submissionData.set("class_number", classroom.value);
       submissionData.set("class_code", code);
       submissionData.set("title", title);
+      submissionData.set("description", descriptionInput.value.trim());
       submissionData.set("file", file);
 
       const response = await fetch(endpoint, {
