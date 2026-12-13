@@ -132,6 +132,7 @@ dialog::backdrop{background:#23123e88}.actions{margin-block:8px}
       <button id="refresh-review" type="button">새로고침</button>
     </div>
     <p id="review-status" role="status"></p>
+    <p id="review-action" role="status"></p>
     <ol id="review-list"></ol>
   </section>
 </dialog>
@@ -307,6 +308,7 @@ let expectedRole;
 
 const reviewPanel = document.querySelector("#review-panel");
 const reviewStatus = document.querySelector("#review-status");
+const reviewAction = document.querySelector("#review-action");
 const reviewList = document.querySelector("#review-list");
 const refreshReview = document.querySelector("#refresh-review");
 const submittedDate = new Intl.DateTimeFormat("ko-KR", {
@@ -393,7 +395,16 @@ async function loadReviewList() {
         }
       });
 
-      item.append(name, details, source, sourceStatus, preview);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "영구 삭제";
+      remove.addEventListener("click", () => void deleteManagedGame(
+        { game_id: submission.submission_id, title: submission.title }, remove, "delete-pending"
+      ));
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      actions.append(source, remove);
+      item.append(name, details, actions, sourceStatus, preview);
       reviewList.append(item);
     }
 
@@ -470,37 +481,43 @@ async function loadManagedGames() {
   }
 }
 
-async function deleteManagedGame(game, button) {
+async function deleteManagedGame(game, button, action = "delete-game") {
   if (membership?.role !== "teacher" || deletionPending) return;
-  if (!window.confirm(`‘${game.title}’의 원본 HTML과 전시 기록을 영구 삭제할까요? 삭제 후에는 복구할 수 없어요.`)) return;
+  const pendingOnly = action === "delete-pending";
+  const feedback = pendingOnly ? reviewAction : manageAction;
+  const record = pendingOnly ? "검토 대기본" : "작품과 원본 HTML";
+  if (!window.confirm(`‘${game.title}’의 ${record} 영구 삭제할까요? 삭제 후에는 복구할 수 없어요.`)) return;
 
   deletionPending = true;
   button.disabled = true;
-  manageAction.textContent = "작품을 삭제하고 있어요.";
+  feedback.textContent = "작품을 삭제하고 있어요.";
   try {
     const { data, error } = await client.auth.getSession();
     if (error || !data.session || membership?.role !== "teacher") {
-      manageAction.textContent = "교사 계정으로 다시 로그인해 주세요.";
+      feedback.textContent = "교사 계정으로 다시 로그인해 주세요.";
       return;
     }
     const body = new URLSearchParams({
       game_id: game.game_id,
       access_token: data.session.access_token,
     });
-    const response = await fetch(`${projectUrl}/functions/v1/rapid-endpoint?action=delete-game`, {
+    const response = await fetch(`${projectUrl}/functions/v1/rapid-endpoint?action=${action}`, {
       method: "POST",
       credentials: "omit",
       body,
     });
     const result = await response.json().catch(() => null);
-    manageAction.textContent = typeof result?.message === "string"
+    feedback.textContent = typeof result?.message === "string"
       ? result.message
       : "삭제 결과를 확인하지 못했어요.";
-    currentPage = 0;
-    void renderGallery();
-    void loadManagedGames();
+    if (!pendingOnly) {
+      currentPage = 0;
+      void renderGallery();
+      void loadManagedGames();
+    }
+    void loadReviewList();
   } catch {
-    manageAction.textContent = "응답을 확인하지 못했어요. 검색을 눌러 작품 상태를 확인해 주세요.";
+    feedback.textContent = "응답을 확인하지 못했어요. 목록을 새로고침해 작품 상태를 확인해 주세요.";
   } finally {
     deletionPending = false;
     button.disabled = false;
@@ -611,6 +628,7 @@ notice.addEventListener("close", () => {
   reviewPanel.hidden = true;
   reviewList.replaceChildren();
   reviewStatus.textContent = "";
+  reviewAction.textContent = "";
 });
 </script>
 <script>
